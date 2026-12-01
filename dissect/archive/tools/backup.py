@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import io
 import logging
-import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -99,7 +99,7 @@ def setup_logging(logger: logging.Logger, verbosity: int) -> None:
     logger.setLevel(level)
 
 
-def extract_vma(vma: VMA, out_dir: Path, sparse: bool) -> None:
+def extract_vma(vma: VMA, out_dir: Path, sparse: bool = True) -> None:
     log.info("Extracting config file(s)")
     for config_name, config_data in vma.configs().items():
         out_file = out_dir.joinpath(config_name)
@@ -134,7 +134,7 @@ def extract_vma(vma: VMA, out_dir: Path, sparse: bool) -> None:
                         fh_out.write(vma.fh.read(c_vma.VMA_CLUSTER_SIZE))
                     elif mask == 0:
                         if sparse:
-                            fh_out.seek(c_vma.VMA_CLUSTER_SIZE, os.SEEK_CUR)
+                            fh_out.seek(c_vma.VMA_CLUSTER_SIZE, io.SEEK_CUR)
                         else:
                             fh_out.write(b"\x00" * c_vma.VMA_CLUSTER_SIZE)
                     else:
@@ -143,7 +143,7 @@ def extract_vma(vma: VMA, out_dir: Path, sparse: bool) -> None:
                                 fh_out.write(vma.fh.read(count * c_vma.VMA_BLOCK_SIZE))
                             else:
                                 if sparse:
-                                    fh_out.seek(count * c_vma.VMA_BLOCK_SIZE, os.SEEK_CUR)
+                                    fh_out.seek(count * c_vma.VMA_BLOCK_SIZE, io.SEEK_CUR)
                                 else:
                                     fh_out.write(b"\x00" * count * c_vma.VMA_BLOCK_SIZE)
 
@@ -156,7 +156,7 @@ def extract_vma(vma: VMA, out_dir: Path, sparse: bool) -> None:
                 handle.close()
 
 
-def extract_vbk(vbk: VBK, out_dir: Path, sparse: bool) -> None:
+def extract_vbk(vbk: VBK, out_dir: Path, sparse: bool = True) -> None:
     def extract_directory(directory: DirItem, out_dir: Path) -> None:
         out_dir.mkdir(exist_ok=True)
         for entry in directory.iterdir():
@@ -179,10 +179,9 @@ def extract_vbk(vbk: VBK, out_dir: Path, sparse: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Hypervisor backup extractor")
+    parser = argparse.ArgumentParser(description="Hypervisor backup (VMA, VBK) extractor")
     parser.add_argument("input", type=Path, help="path to backup file")
     parser.add_argument("-o", "--output", type=Path, required=True, help="path to output directory")
-    parser.add_argument("--sparse", action="store_true", help="create sparse output files (only supports VMA)")
     parser.add_argument("-v", "--verbose", action="count", default=3, help="increase output verbosity")
     args = parser.parse_args()
 
@@ -206,7 +205,7 @@ def main() -> None:
         for klass, extract in ((VMA, extract_vma), (VBK, extract_vbk)):
             try:
                 backup = klass(fh)
-                extract(backup, out_dir, args.sparse)
+                extract(backup, out_dir)
                 break
             except Exception as e:
                 log.debug("Failed to extract using %s", klass.__name__, exc_info=e)
