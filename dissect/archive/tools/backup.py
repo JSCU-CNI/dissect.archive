@@ -99,7 +99,7 @@ def setup_logging(logger: logging.Logger, verbosity: int) -> None:
     logger.setLevel(level)
 
 
-def extract_vma(vma: VMA, out_dir: Path, sparse: bool = True) -> None:
+def extract_vma(vma: VMA, out_dir: Path) -> None:
     log.info("Extracting config file(s)")
     for config_name, config_data in vma.configs().items():
         out_file = out_dir.joinpath(config_name)
@@ -133,19 +133,13 @@ def extract_vma(vma: VMA, out_dir: Path, sparse: bool = True) -> None:
                     if mask == 0xFFFF:
                         fh_out.write(vma.fh.read(c_vma.VMA_CLUSTER_SIZE))
                     elif mask == 0:
-                        if sparse:
-                            fh_out.seek(c_vma.VMA_CLUSTER_SIZE, io.SEEK_CUR)
-                        else:
-                            fh_out.write(b"\x00" * c_vma.VMA_CLUSTER_SIZE)
+                        fh_out.seek(c_vma.VMA_CLUSTER_SIZE, io.SEEK_CUR)
                     else:
                         for allocated, count in _iter_mask(mask, 16):
                             if allocated:
                                 fh_out.write(vma.fh.read(count * c_vma.VMA_BLOCK_SIZE))
                             else:
-                                if sparse:
-                                    fh_out.seek(count * c_vma.VMA_BLOCK_SIZE, io.SEEK_CUR)
-                                else:
-                                    fh_out.write(b"\x00" * count * c_vma.VMA_BLOCK_SIZE)
+                                fh_out.seek(count * c_vma.VMA_BLOCK_SIZE, io.SEEK_CUR)
 
                     progress.update(tasks[dev_id], advance=c_vma.VMA_CLUSTER_SIZE)
         except Exception as e:
@@ -156,7 +150,7 @@ def extract_vma(vma: VMA, out_dir: Path, sparse: bool = True) -> None:
                 handle.close()
 
 
-def extract_vbk(vbk: VBK, out_dir: Path, sparse: bool = True) -> None:
+def extract_vbk(vbk: VBK, out_dir: Path) -> None:
     def extract_directory(directory: DirItem, out_dir: Path) -> None:
         out_dir.mkdir(exist_ok=True)
         for entry in directory.iterdir():
